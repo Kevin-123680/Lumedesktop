@@ -442,6 +442,24 @@ void CheckReminderHistory() {
         ClickHistory(session.Handle(), 100, 92);
         Check(openedTask == "task-17", "clicking the remaining to-do opens the task restored from history");
     }
+    {
+        Files enabledFiles;
+        auto enabledOptions = options;
+        enabledOptions.preferencesPath = "pomodoro-island.json";
+        shell::DynamicIslandSession session(GetModuleHandleW(nullptr), enabledOptions, &enabledFiles);
+        Check(session.Restore(), "restore an enabled island for pomodoro completion");
+        session.HandlePage(PageCommand::IslandEnable);
+        session.HandlePage(PageCommand::IslandAutoHideOff);
+        session.RecordPomodoroReminder(pomodoro::Phase::Focus);
+        Pump(160);
+        const std::string historyKey = "pomodoro-island-reminder-history.json";
+        Check(enabledFiles.values.count(historyKey) == 1, "pomodoro history file is written");
+        const auto entries = Json::parse(enabledFiles.values.at(historyKey))["entries"];
+        Check(entries.size() == 1 && entries[0]["kind"] == "pomodoro" && entries[0]["title"] == "专注结束",
+            "an enabled island records one pomodoro history row without duplicating the popup callback");
+        Check(Overlay(session.Handle()), "a finished pomodoro presents its transient notification on the island");
+        session.Shutdown();
+    }
 }
 void Scenario() {
     Check(SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)), "initialize isolated COM apartment");

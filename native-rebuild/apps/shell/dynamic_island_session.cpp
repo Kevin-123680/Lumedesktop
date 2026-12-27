@@ -392,9 +392,9 @@ struct DynamicIslandSession::Impl {
             SyncHistory();
         };
     }
-    bool PresentNotification(IslandNotification notice) {
+    bool PresentNotification(IslandNotification notice, std::string_view historyKind = {}) {
         const auto body = notice.icon == "qq" || notice.icon == "wechat" || notice.icon == "wecom" ? std::wstring_view{} : std::wstring_view{notice.body};
-        notice.shown = RecordWhenShown(notice.icon, notice.title, body);
+        notice.shown = RecordWhenShown(std::string(historyKind.empty() ? std::string_view(notice.icon) : historyKind), notice.title, body);
         bool accepted = false;
         EachWindow([&](auto& target) { accepted = target.ShowNotification(notice) || accepted; });
         return accepted;
@@ -1441,11 +1441,21 @@ void DynamicIslandSession::RecordTodoReminder(const std::wstring& title, const s
     if (record) record();
 }
 void DynamicIslandSession::RecordPomodoroReminder(pomodoro::Phase phase) {
+    if (impl_->stopped) return;
     const wchar_t* title = phase == pomodoro::Phase::Focus
         ? (impl_->english ? L"Focus session complete" : L"专注结束")
         : (impl_->english ? L"Break complete" : L"休息结束");
-    const auto record = impl_->RecordWhenShown("pomodoro", title, {});
-    if (record) record();
+    if (!impl_->prefs.enabled) {
+        const auto record = impl_->RecordWhenShown("pomodoro", title, {});
+        if (record) record();
+        return;
+    }
+    IslandNotification notice{"pomodoro-" + std::to_string(impl_->nextReminderId + 1), title, {}, {}, "lume"};
+    notice.durationMs = 10000;
+    if (!impl_->PresentNotification(std::move(notice), "pomodoro")) {
+        const auto record = impl_->RecordWhenShown("pomodoro", title, {});
+        if (record) record();
+    }
 }
 bool DynamicIslandSession::UpdateRemindersEnabled() const {
     return !impl_->stopped && impl_->notificationsEnabled && impl_->notificationPreferences.Snapshot().updateEnabled;
