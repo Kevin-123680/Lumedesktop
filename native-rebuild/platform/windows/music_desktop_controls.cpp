@@ -173,6 +173,18 @@ std::vector<BYTE> ArtworkBytes(const std::string& value) {
     return bytes;
 }
 
+bool SupportedCoverContentType(std::string_view value) {
+    const auto semicolon = value.find(';');
+    if (semicolon != std::string_view::npos) value = value.substr(0, semicolon);
+    while (!value.empty() && (value.front() == ' ' || value.front() == '\t')) value.remove_prefix(1);
+    while (!value.empty() && (value.back() == ' ' || value.back() == '\t')) value.remove_suffix(1);
+    std::string normalized(value);
+    for (auto& ch : normalized) {
+        if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
+    }
+    return normalized == "image/png" || normalized == "image/jpeg" || normalized == "image/jpg";
+}
+
 std::vector<BYTE> FetchCover(const music::Track& track, const music::auth::Cancelled& cancelled,
                              const music::auth::Exchange& exchange = music::auth::SendHttp) {
     if (cancelled && cancelled()) return {};
@@ -198,8 +210,7 @@ std::vector<BYTE> FetchCover(const music::Track& track, const music::auth::Cance
     try {
         const auto response = exchange(request, cancelled);
         if (response.status != 200 || response.body.size() > request.maxResponse ||
-            (response.contentType.compare(0, 9, "image/png") != 0 &&
-             response.contentType.compare(0, 10, "image/jpeg") != 0)) return {};
+            !SupportedCoverContentType(response.contentType)) return {};
         return {response.body.begin(), response.body.end()};
     } catch (...) { return {}; }
 }

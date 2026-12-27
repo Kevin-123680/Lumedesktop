@@ -332,6 +332,22 @@ int main(int argc, char** argv) {
                 return lume::music::auth::HttpResponse{};
             }).empty(), "invalid cover host accepted");
         }
+        Expect(SupportedCoverContentType("image/jpg") &&
+            SupportedCoverContentType("image/jpeg; charset=binary") &&
+            SupportedCoverContentType(" Image/PNG "), "网易云 image/jpg 等合法封面类型被误拒");
+        Expect(!SupportedCoverContentType("text/html") &&
+            !SupportedCoverContentType("image/webp"), "不支持的封面类型未拒绝");
+        {
+            auto track = *Sample().current;
+            track.artwork = "https://p2.music.126.net/cover.jpg";
+            auto neteaseJpg = FetchCover(track, {}, [&](const auto&, const auto&) {
+                lume::music::auth::HttpResponse response;
+                response.status = 200; response.contentType = "image/jpg";
+                response.body.assign(bytes.begin(), bytes.end());
+                return response;
+            });
+            Expect(neteaseJpg == bytes, "网易云 image/jpg 封面被丢弃");
+        }
 
         const auto button = [&](bool playing) {
             WidgetCanvas canvas; WidgetBitmap bitmap;
