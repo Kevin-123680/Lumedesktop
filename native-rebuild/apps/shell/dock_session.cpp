@@ -660,11 +660,12 @@ struct DockSession::Impl {
             }
         }
         if (!lumePath.empty()) paths.push_back(OrganizerWide(lumePath));
-        // Keep collection previews warm before the rest of a large launchpad.
+        // Keep collection previews and popup pages warm before the rest of a
+        // large launchpad. The four preview icons alone leave every later
+        // collection member without a cached bitmap in the popup.
         for (const auto& collection : prefs.collections) {
             const auto members = dock::CollectionItems(collection, pathKey);
-            for (std::size_t i = 0; i < std::min<std::size_t>(4, members.size()); ++i)
-                paths.push_back(OrganizerWide(members[i].path));
+            for (const auto& member : members) paths.push_back(OrganizerWide(member.path));
         }
         // Prepare/Show inventories the desktop. Do not enumerate both desktop
         // folders on the first frame or on every running-window change.
