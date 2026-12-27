@@ -60,6 +60,32 @@ bool ApplicationWindow(HWND window, std::string_view source) {
     if (source == "wecom") return IsWeComExecutablePath(path);
     return source == "qq" && IsQQExecutablePath(path);
 }
+std::wstring WindowTitle(HWND window) {
+    wchar_t title[128]{};
+    const int length = GetWindowTextW(window, title, static_cast<int>(std::size(title)));
+    return length > 0 ? std::wstring(title, static_cast<std::size_t>(length)) : std::wstring{};
+}
+bool ActivateWindow(HWND window) {
+    if (!window || !IsWindow(window)) return false;
+    if (!IsWindowVisible(window)) ShowWindowAsync(window, SW_SHOW);
+    if (IsIconic(window)) ShowWindowAsync(window, SW_RESTORE);
+    DWORD processId = 0;
+    const DWORD targetThread = GetWindowThreadProcessId(window, &processId);
+    if (processId) AllowSetForegroundWindow(processId);
+    const HWND foreground = GetForegroundWindow();
+    const DWORD foregroundThread = foreground ? GetWindowThreadProcessId(foreground, nullptr) : 0;
+    const DWORD currentThread = GetCurrentThreadId();
+    const bool attachedForeground = foregroundThread && foregroundThread != currentThread &&
+        AttachThreadInput(currentThread, foregroundThread, TRUE) != FALSE;
+    const bool attachedTarget = targetThread && targetThread != currentThread && targetThread != foregroundThread &&
+        AttachThreadInput(currentThread, targetThread, TRUE) != FALSE;
+    BringWindowToTop(window);
+    const bool focused = SetForegroundWindow(window) != FALSE;
+    if (!focused) SwitchToThisWindow(window, TRUE);
+    if (attachedTarget) AttachThreadInput(currentThread, targetThread, FALSE);
+    if (attachedForeground) AttachThreadInput(currentThread, foregroundThread, FALSE);
+    return focused || GetForegroundWindow() == window || IsWindowVisible(window) != FALSE;
+}
 struct ShellProperty {
     VARIANT value{};
     ~ShellProperty() { VariantClear(&value); }
@@ -689,16 +715,34 @@ bool IslandNotificationReceiver::OpenApp(std::string_view source, NotificationOp
             (!impl_->options.enabled || (source == "qq" ? !impl_->options.qq :
                 source == "wechat" ? !impl_->options.wechat : !impl_->options.wecom))) return false;
     }
-    struct Search { std::string_view source; HWND window = nullptr; } search{source};
+    struct Search {
+        std::string_view source;
+        HWND visible = nullptr;
+        HWND hiddenTitled = nullptr;
+        HWND hiddenSized = nullptr;
+    } search{source};
     EnumWindows([](HWND window, LPARAM data) -> BOOL {
         auto& context = *reinterpret_cast<Search*>(data);
-        if (!IsWindowVisible(window) || GetWindow(window, GW_OWNER) || !ApplicationWindow(window, context.source)) return TRUE;
-        context.window = window; return FALSE;
+        if (GetWindow(window, GW_OWNER) || !ApplicationWindow(window, context.source)) return TRUE;
+        if (IsWindowVisible(window)) {
+            context.visible = window;
+            return FALSE;
+        }
+        // 微信 4.x、NT QQ、企业微信等最小化到托盘后会隐藏主窗口，不能再只枚举可见窗口。
+        if ((GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) != 0) return TRUE;
+        if (!WindowTitle(window).empty()) {
+            if (!context.hiddenTitled) context.hiddenTitled = window;
+        } else if (!context.hiddenSized) {
+            RECT rect{};
+            if (GetWindowRect(window, &rect) && rect.right - rect.left >= 120 && rect.bottom - rect.top >= 120)
+                context.hiddenSized = window;
+        }
+        return TRUE;
     }, reinterpret_cast<LPARAM>(&search));
-    if (!search.window || !ApplicationWindow(search.window, source))
-        return origin == NotificationOpenOrigin::History && OpenInstalledApp(source);
-    ShowWindowAsync(search.window, SW_RESTORE);
-    return SetForegroundWindow(search.window) != FALSE;
+    if (search.visible) return ActivateWindow(search.visible);
+    if (search.hiddenTitled) return ActivateWindow(search.hiddenTitled);
+    if (search.hiddenSized) return ActivateWindow(search.hiddenSized);
+    return origin == NotificationOpenOrigin::History && OpenInstalledApp(source);
 }
 void IslandNotificationReceiver::Shutdown() {
     if (!impl_ || !worker_.joinable()) return;
