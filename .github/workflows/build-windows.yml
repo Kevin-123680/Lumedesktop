@@ -31,6 +31,7 @@ jobs:
           cl.exe 2>&1 | Select-Object -First 2
           cmake --version
           ninja --version
+          node --version
           $sdk = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10/Include'
           Get-ChildItem $sdk -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'cppwinrt/winrt/Windows.Graphics.Capture.h') } | Select-Object -ExpandProperty Name
 
@@ -41,27 +42,61 @@ jobs:
           chcp 65001 >nul
           cmake --preset windows-release -DLUME_POWERSHELL=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -DLUME_MINIMIZE_POWERSHELL=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
           if errorlevel 1 exit /b 1
-          cmake --build --preset windows-release --target LumeShell lume-custom-widget-test lume-dynamic-island-test
+          cmake --build --preset windows-release --target LumeShell lume-custom-widget-test lume-taskbar-controller-test lume-taskbar-store-test lume-taskbar-runtime-test lume-taskbar-visibility-test lume-taskbar-port-test lume-taskbar-session-test lume-page_bridge-test lume-diagnostic-operations-test
           if errorlevel 1 exit /b 1
 
-      - name: Run unit tests
+      - name: Run C++ unit tests
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Continue'
           $bin = Join-Path $PWD 'build-artifacts\native-rebuild\release'
-          & (Join-Path $bin 'lume-custom-widget-test.exe')
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Write-Host "Running ctest for custom-widget..."
-          ctest --test-dir $bin --output-on-failure -R "lume-custom-widget-test"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Write-Host "Attempting lume-dynamic-island-test (headless runner may skip GPU/display checks)..."
-          & (Join-Path $bin 'lume-dynamic-island-test.exe')
-          if ($LASTEXITCODE -ne 0) {
-            Write-Host "::warning::lume-dynamic-island-test exited with code $LASTEXITCODE on headless runner"
-          } else {
-            Write-Host ("PASS: " + "lume-dynamic" + "-island-test")
+          $tests = @(
+            'lume-taskbar-controller-test.exe',
+            'lume-taskbar-store-test.exe',
+            'lume-taskbar-runtime-test.exe',
+            'lume-taskbar-visibility-test.exe',
+            'lume-taskbar-port-test.exe',
+            'lume-taskbar-session-test.exe',
+            'lume-page_bridge-test.exe',
+            'lume-diagnostic-operations-test.exe'
+          )
+          $failed = @()
+          foreach ($t in $tests) {
+            $match = Get-ChildItem -Path $bin -Recurse -Filter $t -File | Select-Object -First 1
+            if (-not $match) {
+              Write-Host "::error::Test binary not found under $bin`: $t"
+              $failed += $t
+              continue
+            }
+            Write-Host "=== Running $($match.FullName) ==="
+            & $match.FullName
+            if ($LASTEXITCODE -ne 0) {
+              Write-Host "::error::$t failed with exit code $LASTEXITCODE"
+              $failed += $t
+            }
           }
-          exit 0
+          if ($failed.Count -gt 0) {
+            Write-Error "Failed tests: $($failed -join ', ')"
+            exit 1
+          }
+
+      - name: Run custom widget unit test
+        shell: pwsh
+        run: |
+          $bin = Join-Path $PWD 'build-artifacts\native-rebuild\release'
+          $exe = Get-ChildItem -Path $bin -Recurse -Filter 'lume-custom-widget-test.exe' -File | Select-Object -First 1
+          if (-not $exe) { Write-Error 'lume-custom-widget-test.exe not found'; exit 1 }
+          & $exe.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run UI unit tests
+        shell: pwsh
+        run: |
+          node --test `
+            native-rebuild/ui/tests/component-settings-commands.test.js `
+            native-rebuild/ui/tests/component-settings-controls.test.js `
+            native-rebuild/ui/tests/diagnostics.test.js `
+            native-rebuild/ui/tests/native-system-settings.test.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Report artifact hashes and UI integrity ID
         shell: pwsh
@@ -92,4 +127,3 @@ jobs:
             build-artifacts/native-rebuild/release/ui/**
           if-no-files-found: error
           retention-days: 14
-
