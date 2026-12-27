@@ -6,7 +6,7 @@
 
 ## 社区 PR 集成分支
 
-本仓库的 `community-integration` 分支基于上游快照 `a0435a7`，从上游 Pull Request 中筛选并合入了 25 个 PR，另有 11 个 PR 未合入。完整清单、原作者、合并提交和未合入原因见 [`COMMUNITY-PRS.md`](COMMUNITY-PRS.md)。
+本仓库的 `community-integration` 分支基于上游快照 `a0435a7`，从上游 Pull Request 中筛选并合入了 27 个 PR，另有 10 个 PR 未合入；同时包含 5 项基于上游 Issue 的社区补充修复（覆盖 7 个 Issue，包括灵动岛托盘窗口唤起、番茄钟通知、音乐封面与歌词、Dock 收纳组图标缓存等）。完整清单、原作者、合并提交、修复范围和未合入原因见 [`COMMUNITY-PRS.md`](COMMUNITY-PRS.md)。
 
 合入时保留了原作者和原始提交历史；未合入项主要是上游已实现、与其他 PR 重叠或被更大改动包包含，或因改动面大、冲突深而暂不集成。
 

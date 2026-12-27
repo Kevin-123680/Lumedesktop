@@ -1,10 +1,10 @@
 # 社区 PR 集成分支说明（community-integration）
 
-本文档记录 fork 的 `community-integration` 分支内容。该分支基于上游快照 `a0435a7`，从上游 Pull Request 中筛选并合入了 **25 个 PR**，其余 **11 个 PR 未合入**。
+本文档记录 fork 的 `community-integration` 分支内容。该分支基于上游快照 `a0435a7`，从上游 Pull Request 中筛选并合入了 **27 个 PR**，另有 **10 个 PR 未合入**；同时包含 **5 项基于上游 Issue 的社区补充修复**（覆盖 7 个 Issue）。
 
-合入的 PR 均保留了原作者和原始提交历史，通过独立 merge commit 逐个合入；这样可以按 PR 追溯来源，也方便后续向上游拆分提交。`community-integration` 不包含 PR #226（Wallpaper Engine 冲突修复），它单独位于 fork 的 `main` 分支。
+合入的 PR 均保留了原作者和原始提交历史，通过独立 merge commit 逐个合入；这样可以按 PR 追溯来源，也方便后续向上游拆分提交。PR #226 以 cherry-pick 上游提交的方式合入；PR #151 的完整实现（含前置静态壁纸提交）也已合入，并附带一个 MSVC `/WX` 测试编译修正提交。
 
-## 已合入的 PR（25 个）
+## 已合入的 PR（27 个）
 
 | PR | 原作者 | 内容 | 合并提交 |
 |---|---|---|---|
@@ -33,8 +33,22 @@
 | [#199](https://github.com/HloongDev/Lumedesktop/pull/199) | [@mingzijiaosha](https://github.com/mingzijiaosha) | 限制磨砂玻璃灵动岛重绘频率，降低展开时核显占用 | `8991071` |
 | [#206](https://github.com/HloongDev/Lumedesktop/pull/206) | [@yingzecai](https://github.com/yingzecai) | 灵动岛新增通用本地 JSON 状态小组件 | `f1b66a4` |
 | [#213](https://github.com/HloongDev/Lumedesktop/pull/213) | [@yingzecai](https://github.com/yingzecai) | 新增独立「隐藏 Windows 任务栏」开关 | `4e0454b` |
+| [#226](https://github.com/HloongDev/Lumedesktop/pull/226) | [@Kevin-123680](https://github.com/Kevin-123680) | 修复与 Wallpaper Engine 冲突导致的开机黑屏问题（cherry-pick 上游提交 `926918f`） | `0d07144` |
+| [#151](https://github.com/HloongDev/Lumedesktop/pull/151) | [@maple-pwn](https://github.com/maple-pwn) | 限制 WGC 失败重试，桌面捕获不可用时复用静态壁纸（含前置静态壁纸共享提交；测试编译修正见 `2180a13`） | `1734b13`、`31f5896` |
 
-## 未合入的 PR（11 个）
+## 基于 Issue 的社区补充修复（5 项，覆盖 7 个 Issue）
+
+以下改动直接在上游源码上实现，不来自已合并的 PR：
+
+| Issue | 报告者 | 修复内容 | 提交 |
+|---|---|---|---|
+| [#45](https://github.com/HloongDev/Lumedesktop/issues/45)、[#131](https://github.com/HloongDev/Lumedesktop/issues/131) | [@kevin819931-lgtm](https://github.com/kevin819931-lgtm)、[@shijingjing4223-del](https://github.com/shijingjing4223-del) | 点击灵动岛通知时，允许枚举并恢复被隐藏到托盘的微信/QQ/企业微信主窗口（`SW_SHOW`/`SW_RESTORE`、前台激活与输入队列附加） | `5a9c327` |
+| [#201](https://github.com/HloongDev/Lumedesktop/issues/201) | [@Martin2324-cloud](https://github.com/Martin2324-cloud) | 灵动岛启用时，番茄钟专注/休息阶段结束改为弹出灵动岛瞬时通知并写入历史；岛关闭时保持原有立即写入历史的行为 | `607ef6a` |
+| [#97](https://github.com/HloongDev/Lumedesktop/issues/97) | [@15957175754-rgb](https://github.com/15957175754-rgb) | 封面 HTTP 响应校验接受 `image/jpg`、大小写与参数变体，修复网易云封面导致系统媒体会话不发布封面 | `1ab5a20` |
+| [#43](https://github.com/HloongDev/Lumedesktop/issues/43)、[#98](https://github.com/HloongDev/Lumedesktop/issues/98) | [@wutianyu1949-dotcom](https://github.com/wutianyu1949-dotcom)、[@15957175754-rgb](https://github.com/15957175754-rgb) | 网易云歌词新旧接口请求显式携带 `lv=-1&kv=-1&tv=-1`，获取最新版本歌词，避免默认版本命中空记录 | `6cb6a1f` |
+| [#200](https://github.com/HloongDev/Lumedesktop/issues/200) | [@gmlWere22](https://github.com/gmlWere22) | 修复第 1 项：收纳组弹出面板只缓存前 4 个图标的问题，改为预取收纳组全部成员；该 Issue 中的收藏组热加载与「文件夹自动成组」建议未包含在本修复中 | `d0e57fa` |
+
+## 未合入的 PR（10 个）
 
 | PR | 原作者 | 标题 | 未合入原因 |
 |---|---|---|---|
@@ -42,7 +56,6 @@
 | [#114](https://github.com/HloongDev/Lumedesktop/pull/114) | [@Hr-byte-art](https://github.com/Hr-byte-art) | 设置用户数据目录「更改…」只响应一次且无反馈 | 上游基线已修复该设置交互问题，无需重复合入 |
 | [#84](https://github.com/HloongDev/Lumedesktop/pull/84) | [@wwww-start](https://github.com/wwww-start) | 修复灵动岛下拉跟手延迟、展开白块闪烁与玻璃同步跳变 | 与同作者更大范围的 #87 重叠且已被 #87 包含；单独合入会与 #87 产生路径冲突 |
 | [#87](https://github.com/HloongDev/Lumedesktop/pull/87) | [@wwww-start](https://github.com/wwww-start) | 灵动岛展开卡顿与材质闪烁、卡片拖拽排序、三材质系统托盘弹窗 | 改动范围大，涉及灵动岛与托盘多模块重构；与已合入的 #154、#206、#213 等存在重叠/冲突，整包合入风险过高，未纳入 |
-| [#151](https://github.com/HloongDev/Lumedesktop/pull/151) | [@maple-pwn](https://github.com/maple-pwn) | 限制 WGC 失败重试，桌面捕获不可用时复用静态壁纸 | 改动集中在玻璃/桌面捕获失败降级链路，改动面较大，和已合入的 #32、#33 有重叠与冲突风险，未纳入 |
 | [#22](https://github.com/HloongDev/Lumedesktop/pull/22) | [@yjitiu](https://github.com/yjitiu) | 帧预算、玻璃材质可见性、壁纸遮挡与灵动岛材质迁移 | 一次包含多个子系统的较大重构，与已合入的玻璃和灵动岛改动重叠且冲突较深，未纳入 |
 | [#70](https://github.com/HloongDev/Lumedesktop/pull/70) | [@wynxing](https://github.com/wynxing) | 合并 LumeMusicHost 与 LumeIconHost 到 LumeShell 内进程 | 主机进程架构级重构，影响面大、验证成本高，且与当前分支多个组件改动冲突，未纳入 |
 | [#169](https://github.com/HloongDev/Lumedesktop/pull/169) | [@wwww-start](https://github.com/wwww-start) | 多材质开始菜单与托盘、统一过渡动画及核显性能优化 | 跨开始菜单、托盘、动画和性能的大功能改造，与已合入的 #213、#199 及未合入的 #87 重叠，冲突面大，未纳入 |
@@ -53,5 +66,6 @@
 ## 说明
 
 - 合入原则：优先选择改动聚焦、彼此依赖少、可以在当前 Windows 环境验证的 PR；保留原作者提交历史。
+- Issue 补充修复（`#45/#131`、`#201`、`#97`、`#43/#98`、`#200`）为本 fork 在社区版中直接实现并验证的改动，不属于合并上游 PR；对应 Issue 的原始报告者见上表。
 - 未合入不等于质量差，主要是为避免在同一个集成分支里引入过大的重构、重复实现或难以人工消解的冲突；后续仍可按需单独评估这些 PR。
 - 本分支的构建与验证信息见 [`BUILDING.md`](BUILDING.md)。
