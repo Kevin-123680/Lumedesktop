@@ -42,7 +42,7 @@ test('NetEase tries the legacy lyric route once after a successful empty respons
             return new Response(JSON.stringify({ cookie: 'fixture-anonymous=1' }));
         }
         if (address.pathname.includes('/chorus')) return new Response(JSON.stringify({ code: 200, chorus: [] }));
-        lyricCalls.push(address.pathname);
+        lyricCalls.push(address.pathname + (address.searchParams.get('lv') ? '?lv=' + address.searchParams.get('lv') : ''));
         if (address.pathname === '/lyric' && id === '4') throw new Error('offline fallback');
         const data = address.pathname === '/lyric' || id === '2'
             ? { code: 200, lrc: { lyric: '[00:01.00]Fixture lyric' } }
@@ -55,11 +55,11 @@ test('NetEase tries the legacy lyric route once after a successful empty respons
         const { providers } = require('../../dist/providers.cjs');
         const netease = providers.netease;
         for (const [id, recovered, routes] of [
-            [1, true, ['/lyric/new', '/lyric']],
-            [2, true, ['/lyric/new']],
-            [3, false, ['/lyric/new']],
-            [4, false, ['/lyric/new', '/lyric']],
-            [5, false, ['/lyric/new']],
+            [1, true, ['/lyric/new?lv=-1', '/lyric?lv=-1']],
+            [2, true, ['/lyric/new?lv=-1']],
+            [3, false, ['/lyric/new?lv=-1']],
+            [4, false, ['/lyric/new?lv=-1', '/lyric?lv=-1']],
+            [5, false, ['/lyric/new?lv=-1']],
         ]) {
             lyricCalls.length = 0;
             const song = netease.normalizeSong({ id, name: 'Lyric fixture', ar: [], al: { id: 1, name: 'Fixture' } });

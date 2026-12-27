@@ -935,11 +935,12 @@ export const neteaseApi = {
   },
 
   getLyric: async (id: number) => {
-    return fetchWithCreds(`/lyric/new?id=${id}`);
+    // 显式取最新版本；部分歌曲版本 1 为空记录，沿用默认参数会误判为无歌词。
+    return fetchWithCreds(`/lyric/new?id=${id}&lv=-1&kv=-1&tv=-1`);
   },
 
   getLegacyLyric: async (id: number) => {
-    return withOnlineRequestLimit(signal => fetchWithCreds(`/lyric?id=${id}`, { signal }), 4000);
+    return withOnlineRequestLimit(signal => fetchWithCreds(`/lyric?id=${id}&lv=-1&kv=-1&tv=-1`, { signal }), 4000);
   },
 
   getChorus: async (id: number) => {
