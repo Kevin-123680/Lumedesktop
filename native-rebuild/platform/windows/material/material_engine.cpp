@@ -46,6 +46,7 @@
 #include "glass-wake.h"
 #include "glass-interaction.h"
 #include "studio-shape.h"
+#include "wallpaper_texture.h"
 
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
@@ -309,6 +310,7 @@ LRESULT CALLBACK SurfaceWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARA
     }
   }
   if (message == WM_DISPLAYCHANGE || resumed) ResetCaptureRecovery();
+  if (message == WM_SETTINGCHANGE) ::lume_glass::WallpaperCache::Invalidate();
   if (message==WM_DISPLAYCHANGE || message==WM_SETTINGCHANGE || message==WM_DPICHANGED || resumed) {
     auto* glass=reinterpret_cast<GlassInstance*>(GetWindowLongPtrW(hwnd,GWLP_USERDATA));
     if(glass){glass->activity.Resume();++glass->displayGeneration;++glass->revision;glass->wake->Notify();}
@@ -834,18 +836,21 @@ bool InitializeAndRun(GlassInstance* glass) {
   glass->activity = {};
   SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
   LogNative("InitializeAndRun");
+  bool wallpaperFallbackOnly = false;
   try {
     lume_glass::ResetMaterialCaptureAccess();
     lume_glass::RequireMaterialCaptureAccess(true);
     // Windows 10 supports WGC but cannot disable its notification border.
-    // Reject that path before creating a surface, GPU device or capture pool.
+    // Use the static wallpaper as the material scene instead of showing a
+    // transparent fallback (or a border around the desktop).
     lume_glass::RequireCaptureBorderControl([] {
       return winrt::Windows::Foundation::Metadata::ApiInformation::IsPropertyPresent(
           L"Windows.Graphics.Capture.GraphicsCaptureSession", L"IsBorderRequired");
     }, [] { return static_cast<HRESULT>(winrt::to_hresult()); });
   } catch (const lume_glass::CaptureCompatibilityFailure& error) {
     LogNative("CaptureBorderControlUnavailable", error.error);
-    throw;
+    if (error.error != HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED)) throw;
+    wallpaperFallbackOnly = true;
   }
   const int surfaceLeft = GetSystemMetrics(SM_XVIRTUALSCREEN);
   const int surfaceTop = GetSystemMetrics(SM_YVIRTUALSCREEN);
@@ -886,6 +891,8 @@ bool InitializeAndRun(GlassInstance* glass) {
     LogNative("SceneInitialize",E_FAIL);
     SignalInitialization(glass, false); return false;
   }
+  scene.SetWallpaperFallbackOnly(wallpaperFallbackOnly);
+  if (wallpaperFallbackOnly) LogNative("SceneWallpaperFallback", S_OK);
   OutputCapture output;
   output.desktopView = scene.View();
   output.bounds = {surfaceLeft, surfaceTop, surfaceLeft + surfaceWidth, surfaceTop + surfaceHeight};

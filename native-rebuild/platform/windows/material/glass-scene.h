@@ -45,8 +45,13 @@ class GlassScene {
   ComPtr<ID3D11RenderTargetView> backdropTarget;
   int backdropWidth = 0, backdropHeight = 0;
   int backdropScale = 1;
-  ComPtr<ID3D11PixelShader> blit, clear;
+  ComPtr<ID3D11PixelShader> blit, blitRect, clear;
+  ComPtr<ID3D11Buffer> wallpaperConstants;
   ComPtr<ID3D11BlendState> blend;
+  std::shared_ptr<::lume_glass::WallpaperCache::Frame> wallpaperFrame;
+  RECT wallpaperMonitor{};
+  RECT desktopBounds{};
+  bool wallpaperFallbackOnly = false;
   std::unordered_map<HWND, std::unique_ptr<Layer>> layers;
   // Wakes this scene when a glass below it redraws.
   std::unordered_map<std::shared_ptr<GlassCaptureRegistry::SurfaceFeed>,
@@ -261,6 +266,7 @@ public:
   bool Initialize(const std::shared_ptr<Graphics>& sharedGraphics, const std::shared_ptr<lume_glass::WakeSignal>& wakeSignal,
       int x, int y, int w, int h) {
     left = x; top = y; width = w; height = h;
+    desktopBounds = {x, y, x + w, y + h};
     graphics = sharedGraphics;
     wake = wakeSignal;
     auto* device = graphics ? graphics->device.Get() : nullptr;
@@ -269,7 +275,14 @@ public:
       if (!device || !context) return false;
       namespace shaders = lume_material_bytecode;
       winrt::check_hresult(graphics->PixelProgram(Graphics::SceneBlit, shaders::sceneBlit, blit.GetAddressOf()));
+      winrt::check_hresult(graphics->PixelProgram(Graphics::SceneBlitRect, shaders::sceneBlitRect, blitRect.GetAddressOf()));
       winrt::check_hresult(graphics->PixelProgram(Graphics::SceneClear, shaders::sceneClear, clear.GetAddressOf()));
+      D3D11_BUFFER_DESC constantsDesc{};
+      constantsDesc.ByteWidth = sizeof(float) * 4;
+      constantsDesc.Usage = D3D11_USAGE_DYNAMIC;
+      constantsDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+      constantsDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+      winrt::check_hresult(device->CreateBuffer(&constantsDesc, nullptr, wallpaperConstants.GetAddressOf()));
       D3D11_BLEND_DESC blendDesc{};
       auto& b = blendDesc.RenderTarget[0];
       b.BlendEnable = TRUE; b.SrcBlend = b.SrcBlendAlpha = D3D11_BLEND_ONE;
@@ -301,9 +314,29 @@ public:
   template<class BindPipeline>
   bool Render(HWND owner, HWND surface, const RECT& lens, ID3D11Device* device, ID3D11DeviceContext* context,
       std::unique_lock<lume::material::ContextMutex>& contextLock,BindPipeline&& bindPipeline) {
-    const auto visible = SourcesBelow(owner, surface, lens);
+    std::vector<Source> visible;
+    if (wallpaperFallbackOnly) AppendStaticWallpapers(lens, visible);
+    else visible = SourcesBelow(owner, surface, lens);
+    std::shared_ptr<::lume_glass::WallpaperCache::Frame> systemWallpaper;
+    RECT systemMonitor{};
+    if (wallpaperFallbackOnly) {
+      const bool hasStatic = std::any_of(visible.begin(), visible.end(),
+          [](const Source& source) { return source.needed && source.sharedView; });
+      if (!hasStatic) {
+        MONITORINFO info{sizeof(MONITORINFO)};
+        const HMONITOR monitor = MonitorFromRect(&lens, MONITOR_DEFAULTTONEAREST);
+        if (monitor && GetMonitorInfoW(monitor, &info)) systemMonitor = info.rcMonitor;
+        else systemMonitor = lens;
+        systemWallpaper = graphics->wallpaperCache.Acquire(device, systemMonitor, desktopBounds);
+      }
+    }
     const unsigned beforeFrames = captureFrames;
     bool changed = pendingScene || !texture || !EqualRect(&lens, &previousLens) || visible.size() != previousSources.size();
+    if (wallpaperFallbackOnly) {
+      if (systemWallpaper != wallpaperFrame ||
+          (systemWallpaper && !EqualRect(&systemMonitor, &wallpaperMonitor))) changed = true;
+      if (!systemWallpaper && wallpaperFrame) changed = true;
+    }
     if (!changed) {
       for (size_t i = 0; i < visible.size(); ++i) {
         if (visible[i].window != previousSources[i].window ||
@@ -328,7 +361,7 @@ public:
     context->ClearState();contextLock.unlock();
     try {
       for(const auto& source:visible) {
-        if(source.sharedView)continue;
+        if(source.sharedView || wallpaperFallbackOnly)continue;
         if(auto* layer=OpenLayer(source.window)) {
           layer->lastUsed=GetTickCount64();
           g_glassCaptureRegistry.Update(layer->capture,graphics);
@@ -356,6 +389,24 @@ public:
         if (source.desktopIconView) ++desktopIconReady;
       }
       else if (source.needed && GetTickCount64() - layer->openedAt < 250) waitingForFirstFrame = true;
+    }
+    bool usingSystemWallpaper = false;
+    if (wallpaperFallbackOnly) {
+      if (readyCount == 0) {
+        if (!systemWallpaper) {
+          presentable = false;
+          previousSources.clear();
+          previousLens = {};
+          wallpaperFrame.reset();
+          return false;
+        }
+        wallpaperFrame = systemWallpaper;
+        wallpaperMonitor = systemMonitor;
+        sourceCount = readyCount = 1;
+        usingSystemWallpaper = true;
+      } else {
+        wallpaperFrame.reset();
+      }
     }
     for (auto it = layers.begin(); it != layers.end();) {
       if (!IsWindow(it->first) || GetTickCount64() - it->second->lastUsed > 500) it = layers.erase(it);
@@ -439,6 +490,29 @@ public:
       context->Draw(3, 0);
       ID3D11ShaderResourceView* empty = nullptr;
       context->PSSetShaderResources(0, 1, &empty);
+    }
+    if (usingSystemWallpaper && wallpaperFrame && wallpaperFrame->view) {
+      const float monitorWidth = static_cast<float>((std::max)(1L, wallpaperMonitor.right - wallpaperMonitor.left));
+      const float monitorHeight = static_cast<float>((std::max)(1L, wallpaperMonitor.bottom - wallpaperMonitor.top));
+      const float uvRect[4] = {
+          (lens.left - wallpaperMonitor.left) / monitorWidth,
+          (lens.top - wallpaperMonitor.top) / monitorHeight,
+          static_cast<float>(width) / monitorWidth,
+          static_cast<float>(height) / monitorHeight};
+      D3D11_MAPPED_SUBRESOURCE mapped{};
+      if (SUCCEEDED(context->Map(wallpaperConstants.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+        std::memcpy(mapped.pData, uvRect, sizeof(uvRect));
+        context->Unmap(wallpaperConstants.Get(), 0);
+      }
+      context->RSSetViewports(1, &full);
+      context->PSSetShader(blitRect.Get(), nullptr, 0);
+      context->PSSetConstantBuffers(1, 1, wallpaperConstants.GetAddressOf());
+      context->PSSetShaderResources(0, 1, wallpaperFrame->view.GetAddressOf());
+      context->Draw(3, 0);
+      ID3D11ShaderResourceView* empty = nullptr;
+      context->PSSetShaderResources(0, 1, &empty);
+      ID3D11Buffer* noConstants = nullptr;
+      context->PSSetConstantBuffers(1, 1, &noConstants);
     }
     // A launchpad-sized lens covers several desktop icons at once. The material
     // kernel is only 9 taps wide, so sampling the full-resolution scene leaves a
@@ -539,6 +613,9 @@ public:
   bool WaitingForFrame() const { return pendingScene; }
   unsigned Pixels() const { return texture ? width * height : 0; }
   ID3D11ShaderResourceView* View() const { return backdropView ? backdropView.Get() : view.Get(); }
+  // Windows 10 cannot request borderless WGC. Render the static wallpaper
+  // through the same material shader instead of leaving the pane transparent.
+  void SetWallpaperFallbackOnly(bool enabled) { wallpaperFallbackOnly = enabled; }
   // 1 keeps the full-resolution scene; larger values blur the backdrop by the
   // same factor without growing the material kernel.
   void SetBackdropScale(int scale) {

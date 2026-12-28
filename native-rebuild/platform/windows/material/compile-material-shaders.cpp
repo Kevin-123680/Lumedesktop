@@ -23,6 +23,7 @@ int wmain(int argc, wchar_t** argv) {
         Shader{"frosted", frosted.pixelShader, "ps_5_0"},
         Shader{"liquidStudio", studio.pixelShader, "ps_5_0"},
         Shader{"sceneBlit", "Texture2D t:register(t0); SamplerState s:register(s0); float4 main(float4 p:SV_POSITION,float2 uv:TEXCOORD0):SV_TARGET{return t.Sample(s,uv);}", "ps_5_0"},
+        Shader{"sceneBlitRect", "Texture2D t:register(t0); SamplerState s:register(s0); cbuffer C:register(b1){float4 rect;}; float4 main(float4 p:SV_POSITION,float2 uv:TEXCOORD0):SV_TARGET{return t.Sample(s,rect.xy+uv*rect.zw);}", "ps_5_0"},
         Shader{"contentBlit", "Texture2D t:register(t0); SamplerState s:register(s0); cbuffer C:register(b1){float4 k;}; float4 main(float4 p:SV_POSITION,float2 uv:TEXCOORD0):SV_TARGET{return t.Sample(s,uv)*k.x;}", "ps_5_0"},
         Shader{"sceneClear", "float4 main(float4 p:SV_POSITION):SV_TARGET{return 0;}", "ps_5_0"}}) {
         Microsoft::WRL::ComPtr<ID3DBlob> code, errors;
