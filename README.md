@@ -6,7 +6,7 @@
 
 ## 社区 PR 集成分支
 
-本仓库的 `community-integration` 分支基于上游快照 `a0435a7`，从上游 Pull Request 中筛选并合入了 27 个 PR，另有 10 个 PR 未合入；同时包含 5 项基于上游 Issue 的社区补充修复（覆盖 7 个 Issue，包括灵动岛托盘窗口唤起、番茄钟通知、音乐封面与歌词、Dock 收纳组图标缓存等），以及 1 项本 fork 自主修复并已向上游提交 PR 的改动（[PR #240](https://github.com/HloongDev/Lumedesktop/pull/240)：Dock 开始菜单改用 Ctrl+Esc，修复纯桌面焦点下点击无反应）。完整清单、原作者、合并提交、修复范围和未合入原因见 [`COMMUNITY-PRS.md`](COMMUNITY-PRS.md)。
+本仓库的 `community-integration` 分支基于上游快照 `a0435a7`，从上游 Pull Request 中筛选并合入了 27 个 PR，另有 10 个 PR 未合入；同时包含 5 项基于上游 Issue 的社区补充修复（覆盖 7 个 Issue，包括灵动岛托盘窗口唤起、番茄钟通知、音乐封面与歌词、Dock 收纳组图标缓存等），以及 1 项本 fork 自主修复并已向上游提交 PR 的改动（[PR #240](https://github.com/HloongDev/Lumedesktop/pull/240)：Dock 开始菜单保留 Win 键，Win 键未能打开时自动用 Ctrl+Esc 兜底，修复纯桌面焦点下点击无反应）。完整清单、原作者、合并提交、修复范围和未合入原因见 [`COMMUNITY-PRS.md`](COMMUNITY-PRS.md)。
 
 合入时保留了原作者和原始提交历史；未合入项主要是上游已实现、与其他 PR 重叠或被更大改动包包含，或因改动面大、冲突深而暂不集成。
 
