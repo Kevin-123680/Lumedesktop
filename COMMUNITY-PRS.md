@@ -1,6 +1,6 @@
 # 社区 PR 集成分支说明（community-integration）
 
-本文档记录 fork 的 `community-integration` 分支内容。该分支基于上游快照 `a0435a7`，从上游 Pull Request 中筛选并合入了 **27 个 PR**，另有 **10 个 PR 未合入**；同时包含 **5 项基于上游 Issue 的社区补充修复**（覆盖 7 个 Issue），以及 **1 项本 fork 自主修复并已向上游提交 PR 的改动**（PR #240，尚待上游合并）。
+本文档记录 fork 的 `community-integration` 分支内容。该分支基于上游快照 `a0435a7`，从上游 Pull Request 中筛选并合入了 **27 个 PR**，另有 **10 个 PR 未合入**；同时包含 **5 项基于上游 Issue 的社区补充修复**（覆盖 7 个 Issue），以及 **2 项本 fork 自主修复**（[PR #240](https://github.com/HloongDev/Lumedesktop/pull/240) 尚待上游合并，以及 Windows 10 静态壁纸材质兜底）。
 
 合入的 PR 均保留了原作者和原始提交历史，通过独立 merge commit 逐个合入；这样可以按 PR 追溯来源，也方便后续向上游拆分提交。PR #226 以 cherry-pick 上游提交的方式合入；PR #151 的完整实现（含前置静态壁纸提交）也已合入，并附带一个 MSVC `/WX` 测试编译修正提交。
 
@@ -48,11 +48,12 @@
 | [#43](https://github.com/HloongDev/Lumedesktop/issues/43)、[#98](https://github.com/HloongDev/Lumedesktop/issues/98) | [@wutianyu1949-dotcom](https://github.com/wutianyu1949-dotcom)、[@15957175754-rgb](https://github.com/15957175754-rgb) | 网易云歌词新旧接口请求显式携带 `lv=-1&kv=-1&tv=-1`，获取最新版本歌词，避免默认版本命中空记录 | `6cb6a1f` |
 | [#200](https://github.com/HloongDev/Lumedesktop/issues/200) | [@gmlWere22](https://github.com/gmlWere22) | 修复第 1 项：收纳组弹出面板只缓存前 4 个图标的问题，改为预取收纳组全部成员；该 Issue 中的收藏组热加载与「文件夹自动成组」建议未包含在本修复中 | `d0e57fa` |
 
-## 本 fork 自主修复（1 项，已提交上游 PR）
+## 本 fork 自主修复（2 项）
 
-| PR | 作者 | 问题 | 修复内容 | 提交 |
+| PR / 项目 | 作者 | 问题 | 修复内容 | 提交 |
 |---|---|---|---|---|
 | [#240](https://github.com/HloongDev/Lumedesktop/pull/240) | [@Kevin-123680](https://github.com/Kevin-123680) | 纯桌面焦点下点击 Dock 开始菜单无反应；原实现注入 Win 键，在 Win 键被锁或部分 Windows 11 场景下会静默失败（QQ 群反馈，对应录屏复现）；上游 Issue #119 也提到 Win 键被锁会导致 Dock 开始菜单点不出来 | Dock 开始菜单普通左键保持先发送 Win 键；若 150ms 内未检测到开始菜单出现，自动发送 `Ctrl+Esc` 兜底；点击前开始菜单已打开时保持 Win 键 toggle，不触发兜底；右键 `Win+X` 保持不变；补充按住 Esc 时的输入守卫并更新单元测试。上游 1.2.0 已移除 `apps/shell` 公开源码，PR 尚待维护者按 1.2.0 结构同步或合并 | `9037ef2`（PR 分支提交 `c8e30f2`） |
+| Windows 10 材质兜底 | [@Kevin-123680](https://github.com/Kevin-123680) | Windows 10 缺少 `IsBorderRequired`，`LumeGlass` 初始化报 `CaptureBorderControlUnavailable hr=0x80070032`，液态/磨砂等材质全部走 `transparent-fallback`，界面看起来“换不了材质” | 引入上游 1.2.0 的静态壁纸读取与纹理缓存逻辑（`wallpaper_pixels.h`、`wallpaper_texture.h`），在 Win10 初始化遇到 `ERROR_NOT_SUPPORTED` 时降级为静态壁纸场景兜底，通过 `sceneBlitRect` 着色器把系统壁纸绘制进玻璃场景，液态与磨砂均能正常显示；Win11 原生捕获路径不变。兜底底图取 Windows 系统静态壁纸，动态壁纸场景下可能与视频画面不一致 | `3da9ad9` |
 
 ## 未合入的 PR（10 个）
 
@@ -72,6 +73,6 @@
 ## 说明
 
 - 合入原则：优先选择改动聚焦、彼此依赖少、可以在当前 Windows 环境验证的 PR；保留原作者提交历史。
-- Issue 补充修复（`#45/#131`、`#201`、`#97`、`#43/#98`、`#200`）为本 fork 在社区版中直接实现并验证的改动，不属于合并上游 PR；对应 Issue 的原始报告者见上表。PR #240（Dock 开始菜单 Win 键 + Ctrl+Esc 兜底）同样为本 fork 自主实现，已提交上游 PR，但尚未合并；上游 1.2.0 移除 `apps/shell` 公开源码，后续需按上游新结构同步或移植。
+- Issue 补充修复（`#45/#131`、`#201`、`#97`、`#43/#98`、`#200`）为本 fork 在社区版中直接实现并验证的改动，不属于合并上游 PR；对应 Issue 的原始报告者见上表。PR #240（Dock 开始菜单 Win 键 + Ctrl+Esc 兜底）同样为本 fork 自主实现，已提交上游 PR，但尚未合并；上游 1.2.0 移除 `apps/shell` 公开源码，后续需按上游新结构同步或移植。Windows 10 静态壁纸材质兜底同样为本 fork 自主实现，已在本机 Windows 10 19045 上验证液态/磨砂显示正常；该兜底使用系统静态壁纸，不等同于 Win11 原生窗口捕获。
 - 未合入不等于质量差，主要是为避免在同一个集成分支里引入过大的重构、重复实现或难以人工消解的冲突；后续仍可按需单独评估这些 PR。
 - 本分支的构建与验证信息见 [`BUILDING.md`](BUILDING.md)。
