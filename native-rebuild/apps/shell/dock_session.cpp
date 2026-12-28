@@ -1264,15 +1264,28 @@ struct DockSession::Impl {
         EndSummon();
         if (GetAsyncKeyState(VK_LWIN) < 0 || GetAsyncKeyState(VK_RWIN) < 0 ||
             GetAsyncKeyState(VK_CONTROL) < 0 || GetAsyncKeyState(VK_MENU) < 0 ||
-            GetAsyncKeyState(VK_SHIFT) < 0 || (quickLinks && GetAsyncKeyState('X') < 0)) return;
+            GetAsyncKeyState(VK_SHIFT) < 0 || (!quickLinks && GetAsyncKeyState(VK_ESCAPE) < 0) ||
+            (quickLinks && GetAsyncKeyState('X') < 0)) return;
         // Explorer owns both Start (Win) and the Start button context menu (Win+X).
+        // 普通左键用 Ctrl+Esc：它是 Windows 官方的开始菜单快捷键，不依赖可能被
+        // 键盘锁或系统拦截的 Win 键注入，纯桌面焦点下也能可靠弹开开始菜单。
         INPUT input[4]{};
-        const UINT count = quickLinks ? 4u : 2u;
-        for (UINT i = 0; i < count; ++i) {
-            const bool win = i == 0 || i == count - 1;
-            input[i].type = INPUT_KEYBOARD;
-            input[i].ki.wVk = win ? VK_LWIN : 'X';
-            input[i].ki.dwFlags = (win ? KEYEVENTF_EXTENDEDKEY : 0) | (i >= count / 2 ? KEYEVENTF_KEYUP : 0);
+        const UINT count = 4u;
+        if (quickLinks) {
+            const WORD keys[4] = {VK_LWIN, 'X', 'X', VK_LWIN};
+            for (UINT i = 0; i < 4; ++i) {
+                input[i].type = INPUT_KEYBOARD;
+                input[i].ki.wVk = keys[i];
+                input[i].ki.dwFlags = ((i == 0 || i == 3) ? KEYEVENTF_EXTENDEDKEY : 0) |
+                                      (i >= 2 ? KEYEVENTF_KEYUP : 0);
+            }
+        } else {
+            const WORD keys[4] = {VK_CONTROL, VK_ESCAPE, VK_ESCAPE, VK_CONTROL};
+            for (UINT i = 0; i < 4; ++i) {
+                input[i].type = INPUT_KEYBOARD;
+                input[i].ki.wVk = keys[i];
+                input[i].ki.dwFlags = i >= 2 ? KEYEVENTF_KEYUP : 0;
+            }
         }
         const auto send = [&](UINT n, INPUT* keys) {
             return options.sendStartInput ? options.sendStartInput(n, keys, sizeof(INPUT)) : SendInput(n, keys, sizeof(INPUT));
@@ -1280,7 +1293,7 @@ struct DockSession::Impl {
         const UINT sent = send(count, input);
         if (sent && sent < count) {
             // A short write must only release keys that this request pressed.
-            const UINT releases = quickLinks && sent == 2 ? 2u : 1u;
+            const UINT releases = sent == 2 ? 2u : 1u;
             send(releases, input + count - releases);
         }
     }
