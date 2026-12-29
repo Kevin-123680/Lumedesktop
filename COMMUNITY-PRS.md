@@ -1,6 +1,6 @@
 # 社区 PR 集成分支说明（community-integration）
 
-本文档记录 fork 的 `community-integration` 分支内容。该分支基于上游快照 `a0435a7`，从上游 Pull Request 中筛选并合入了 **27 个 PR**，另有 **10 个 PR 未合入**；同时包含 **5 项基于上游 Issue 的社区补充修复**（覆盖 7 个 Issue），以及 **3 项本 fork 自主修复**（[PR #240](https://github.com/HloongDev/Lumedesktop/pull/240) 尚待上游合并，Windows 10 静态壁纸材质兜底，以及待办新建/编辑输入卡顿修复）。
+本文档记录 fork 的 `community-integration` 分支内容。该分支基于上游快照 `a0435a7`，从上游 Pull Request 中筛选并合入了 **27 个 PR**，另有 **10 个 PR 未合入**；同时包含 **5 项基于上游 Issue 的社区补充修复**（覆盖 7 个 Issue），以及 **3 项本 fork 自主修复**（[PR #240](https://github.com/HloongDev/Lumedesktop/pull/240) 尚待上游合并，Windows 10 静态壁纸材质兜底，以及待办新建/编辑输入卡顿修复，已提交上游 [PR #280](https://github.com/HloongDev/Lumedesktop/pull/280)）。
 
 合入的 PR 均保留了原作者和原始提交历史，通过独立 merge commit 逐个合入；这样可以按 PR 追溯来源，也方便后续向上游拆分提交。PR #226 以 cherry-pick 上游提交的方式合入；PR #151 的完整实现（含前置静态壁纸提交）也已合入，并附带一个 MSVC `/WX` 测试编译修正提交。
 
@@ -74,6 +74,6 @@
 ## 说明
 
 - 合入原则：优先选择改动聚焦、彼此依赖少、可以在当前 Windows 环境验证的 PR；保留原作者提交历史。
-- Issue 补充修复（`#45/#131`、`#201`、`#97`、`#43/#98`、`#200`）为本 fork 在社区版中直接实现并验证的改动，不属于合并上游 PR；对应 Issue 的原始报告者见上表。PR #240（Dock 开始菜单 Win 键 + Ctrl+Esc 兜底）同样为本 fork 自主实现，已提交上游 PR，但尚未合并；上游 1.2.0 移除 `apps/shell` 公开源码，后续需按上游新结构同步或移植。Windows 10 静态壁纸材质兜底同样为本 fork 自主实现，已在本机 Windows 10 19045 上验证液态/磨砂显示正常；该兜底使用系统静态壁纸，不等同于 Win11 原生窗口捕获。待办输入优化为本 fork 自主实现，针对本机社区版实测的整窗重绘瓶颈，已通过输入延迟基准与界面渲染检查；官方 1.2.0 公开树中仅见同类 `WM_IME_COMPOSITION` 触发与整窗逐像素 `hypot` 逻辑，待官方补传完整源码后再单独核对。
+- Issue 补充修复（`#45/#131`、`#201`、`#97`、`#43/#98`、`#200`）为本 fork 在社区版中直接实现并验证的改动，不属于合并上游 PR；对应 Issue 的原始报告者见上表。PR #240（Dock 开始菜单 Win 键 + Ctrl+Esc 兜底）同样为本 fork 自主实现，已提交上游 PR，但尚未合并；上游 1.2.0 移除 `apps/shell` 公开源码，后续需按上游新结构同步或移植。Windows 10 静态壁纸材质兜底同样为本 fork 自主实现，已在本机 Windows 10 19045 上验证液态/磨砂显示正常；该兜底使用系统静态壁纸，不等同于 Win11 原生窗口捕获。待办输入优化为本 fork 自主实现，针对本机社区版实测的整窗重绘瓶颈，已通过输入延迟基准与界面渲染检查；上游 1.2.0 完整源码公开后，已按 1.2.0 的 `calendar_todo_ui.cpp` 重新移植（保留入场/退场动画），并提交上游 [PR #280](https://github.com/HloongDev/Lumedesktop/pull/280)（尚未合并），在上游 main 构建上实测连续输入约 5 ms/键。
 - 未合入不等于质量差，主要是为避免在同一个集成分支里引入过大的重构、重复实现或难以人工消解的冲突；后续仍可按需单独评估这些 PR。
 - 本分支的构建与验证信息见 [`BUILDING.md`](BUILDING.md)。
